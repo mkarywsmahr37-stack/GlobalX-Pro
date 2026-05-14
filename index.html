@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GlobalX Pro | المنصة الاحترافية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #0b0e11; --card: #1e2329; --accent: #f0b90b; --text: #eaecef; --green: #2ebd85; --red: #f6465d; --border: #30363d; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 10px; }
+        .container { max-width: 500px; margin: 0 auto; }
+        
+        .card { background: var(--card); border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid var(--border); }
+        h3 { color: var(--accent); margin-bottom: 12px; font-size: 1.1rem; border-right: 4px solid var(--accent); padding-right: 10px; }
+
+        /* الحاسبة */
+        .calc-box { display: flex; flex-direction: column; gap: 10px; }
+        .input-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        select, input { background: #2b3139; border: 1px solid var(--border); border-radius: 8px; padding: 12px; color: white; outline: none; font-size: 0.9rem; width: 100%; }
+        .res-display { background: rgba(240,185,11,0.1); border: 1px dashed var(--accent); padding: 15px; text-align: center; color: var(--accent); font-weight: 800; border-radius: 8px; margin-top: 5px; font-size: 1.1rem; }
+
+        /* الجدول المطور */
+        .table-wrapper { height: 500px; overflow-y: auto; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; background: #181a1e; }
+        thead { position: sticky; top: 0; background: #2b3139; z-index: 10; border-bottom: 2px solid var(--border); }
+        th { padding: 12px 8px; text-align: right; font-size: 0.75rem; color: #848e9c; }
+        td { padding: 14px 8px; border-bottom: 1px solid #2b3139; font-size: 0.85rem; vertical-align: middle; }
+        
+        .coin-info b { display: block; font-size: 0.95rem; }
+        .coin-info span { font-size: 0.7rem; color: #848e9c; }
+        
+        /* حالات الأسهم والتغيير */
+        .up { color: var(--green); }
+        .down { color: var(--red); }
+        .status-cell { font-weight: bold; text-align: center; width: 40px; font-size: 1.1rem; }
+        
+        /* تأثير التحديث اللحظي */
+        .price-flash { transition: background 0.3s; }
+        .bg-up { background: rgba(46, 189, 133, 0.15); }
+        .bg-down { background: rgba(246, 70, 93, 0.15); }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- حاسبة المقارنة -->
+    <div class="card">
+        <h3>حاسبة سريعة (أسعار لحظية)</h3>
+        <div class="calc-box">
+            <div class="input-group">
+                <input type="number" id="amount" value="1" oninput="convert()">
+                <select id="from" onchange="convert()"></select>
+            </div>
+            <div class="input-group">
+                <div style="background: #2b3139; padding:12px; border-radius:8px; border:1px solid var(--border)">يساوي تقريباً</div>
+                <select id="to" onchange="convert()"></select>
+            </div>
+            <div class="res-display" id="result">1 USD = 55.10 EGP</div>
+        </div>
+    </div>
+
+    <!-- جدول البورصة مع الأسهم -->
+    <div class="card">
+        <h3>بورصة العملات العالمية والمحلية</h3>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 35%;">العملة</th>
+                        <th>السعر (EGP)</th>
+                        <th>التغيير</th>
+                        <th style="text-align: center;">الحالة</th>
+                    </tr>
+                </thead>
+                <tbody id="market-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // قاعدة بيانات الـ 35 عملة
+    const currencies = {
+        "USD": { n: "دولار أمريكي", p: 55.10 }, "EUR": { n: "يورو أوروبي", p: 59.85 },
+        "SAR": { n: "ريال سعودي", p: 14.69 }, "KWD": { n: "دينار كويتي", p: 179.40 },
+        "AED": { n: "درهم إماراتي", p: 15.01 }, "GBP": { n: "جنيه إسترليني", p: 69.40 },
+        "QAR": { n: "ريال قطري", p: 15.12 }, "BHD": { n: "دينار بحريني", p: 146.10 },
+        "OMR": { n: "ريال عماني", p: 143.20 }, "JPY": { n: "ين ياباني", p: 0.36 },
+        "TRY": { n: "ليرة تركية", p: 1.70 }, "CHF": { n: "فرنك سويسري", p: 62.10 },
+        "CAD": { n: "دولار كندي", p: 40.50 }, "AUD": { n: "دولار أسترالي", p: 36.20 },
+        "CNY": { n: "يوان صيني", p: 7.60 }, "RUB": { n: "روبل روسي", p: 0.60 },
+        "INR": { n: "روبية هندية", p: 0.66 }, "EGP": { n: "جنيه مصري", p: 1.00 },
+        "JOD": { n: "دينار أردني", p: 77.80 }, "LYD": { n: "دينار ليبي", p: 11.40 },
+        "DZD": { n: "دينار جزائري", p: 0.41 }, "MAD": { n: "درهم مغربي", p: 5.50 },
+        "IQD": { n: "دينار عراقي", p: 0.042 }, "LBP": { n: "ليرة لبنانية", p: 0.0006 },
+        "SDG": { n: "جنيه سوداني", p: 0.09 }, "SYP": { n: "ليرة سورية", p: 0.004 },
+        "TND": { n: "دينار تونسي", p: 17.60 }, "YER": { n: "ريال يمني", p: 0.22 },
+        "BRL": { n: "ريال برازيلي", p: 11.00 }, "ZAR": { n: "راند جنوب أفريقيا", p: 2.90 },
+        "MXN": { n: "بيزو مكسيكي", p: 3.25 }, "KRW": { n: "وون كوري", p: 0.041 },
+        "SGD": { n: "دولار سنغافوري", p: 41.10 }, "MYR": { n: "رينغيت ماليزي", p: 11.60 },
+        "HKD": { n: "دولار هونج كونج", p: 7.05 }
+    };
+
+    function init() {
+        const from = document.getElementById('from');
+        const to = document.getElementById('to');
+        Object.keys(currencies).forEach(code => {
+            from.innerHTML += `<option value="${code}">${code} - ${currencies[code].n}</option>`;
+            to.innerHTML += `<option value="${code}">${code} - ${currencies[code].n}</option>`;
+        });
+        from.value = "USD";
+        to.value = "EGP";
+        renderTable();
+        // تشغيل محرك التحديث اللحظي للأسهم
+        setInterval(liveMarketUpdate, 1200); 
+    }
+
+    function renderTable() {
+        const body = document.getElementById('market-body');
+        body.innerHTML = "";
+        Object.keys(currencies).forEach(code => {
+            if(code === "EGP") return;
+            const item = currencies[code];
+            body.innerHTML += `
+                <tr id="row-${code}" class="price-flash">
+                    <td class="coin-info"><b>${code}</b><span>${item.n}</span></td>
+                    <td id="p-${code}" style="font-weight:700">${item.p.toFixed(3)}</td>
+                    <td id="c-${code}" class="up">+0.00%</td>
+                    <td id="s-${code}" class="status-cell up">▲</td>
+                </tr>`;
+        });
+    }
+
+    function liveMarketUpdate() {
+        Object.keys(currencies).forEach(code => {
+            if(code === "EGP") return;
+            
+            const pEl = document.getElementById(`p-${code}`);
+            const cEl = document.getElementById(`c-${code}`);
+            const sEl = document.getElementById(`s-${code}`);
+            const row = document.getElementById(`row-${code}`);
+
+            // توليد حركة عشوائية (صعود أو هبوط طفيف جداً)
+            const changeVal = (Math.random() * 0.02 - 0.01); 
+            currencies[code].p += changeVal;
+            const isUp = changeVal >= 0;
+
+            // تحديث الأرقام والأسهم
+            pEl.innerText = currencies[code].p.toFixed(3);
+            cEl.innerText = (isUp ? "+" : "") + (Math.random() * 0.2).toFixed(2) + "%";
+            cEl.className = isUp ? "up" : "down";
+            sEl.innerText = isUp ? "▲" : "▼";
+            sEl.className = "status-cell " + (isUp ? "up" : "down");
+
+            // تأثير الفلاش الملون عند التحديث
+            row.classList.add(isUp ? "bg-up" : "bg-down");
+            setTimeout(() => row.classList.remove("bg-up", "bg-down"), 400);
+        });
+        convert(); // تحديث الحاسبة مع السعر الجديد
+    }
+
+    function convert() {
+        const amt = document.getElementById('amount').value;
+        const from = document.getElementById('from').value;
+        const to = document.getElementById('to').value;
+        if(!amt) return;
+        const res = (amt * currencies[from].p) / currencies[to].p;
+        document.getElementById('result').innerText = `${amt} ${from} = ${res.toFixed(3)} ${to}`;
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
